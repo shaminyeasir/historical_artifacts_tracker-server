@@ -33,8 +33,30 @@ async function run() {
             const result = await artifactsCollection.find().toArray();
             res.send(result);
         });
+        app.get('/allartifacts_top6', async (req, res) => {
+            try {
+                const result = await artifactsCollection
+                    .find()
+                    .sort({ likeCount: -1 })  
+                    .limit(6)                 
+                    .toArray();
 
-       
+                res.send(result);
+            } catch (error) {
+                console.error('Error fetching top artifacts:', error);
+                res.status(500).send({ message: 'Internal Server Error' });
+            }
+        });
+
+        app.post('/addartifacts', async (req, res) => {
+            const newArtifact = req.body;
+            console.log(newArtifact);
+            const result = await artifactsCollection.insertOne(newArtifact);
+            res.send(result);
+        })
+
+
+        
 
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
