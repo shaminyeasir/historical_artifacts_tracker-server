@@ -62,7 +62,7 @@ async function run() {
             res.send(artifact);
         });
 
-        
+
         app.patch('/artifacts/:id/like', async (req, res) => {
             const id = req.params.id;
             const { likeCount } = req.body;
@@ -74,7 +74,23 @@ async function run() {
             res.send(result);
         });
 
-        
+        app.put('/artifacts/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                const updatedArtifact = req.body;
+
+                const result = await artifactsCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: updatedArtifact }
+                );
+
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: 'Error updating artifact', error: err.message });
+            }
+        });
+
+
 
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
