@@ -37,8 +37,8 @@ async function run() {
             try {
                 const result = await artifactsCollection
                     .find()
-                    .sort({ likeCount: -1 })  
-                    .limit(6)                 
+                    .sort({ likeCount: -1 })
+                    .limit(6)
                     .toArray();
 
                 res.send(result);
@@ -55,6 +55,24 @@ async function run() {
             res.send(result);
         })
 
+
+        app.get('/artifacts/:id', async (req, res) => {
+            const id = req.params.id;
+            const artifact = await artifactsCollection.findOne({ _id: new ObjectId(id) });
+            res.send(artifact);
+        });
+
+        
+        app.patch('/artifacts/:id/like', async (req, res) => {
+            const id = req.params.id;
+            const { likeCount } = req.body;
+
+            const result = await artifactsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { likeCount: likeCount } }
+            );
+            res.send(result);
+        });
 
         
 
