@@ -8,8 +8,27 @@ const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+
+app.use(cors({
+    origin: 'http://localhost:5173',
+    credentials: true
+}));
+
 app.use(express.json());
+app.use(cookieParser());
+
+const verifyToken = (req, res, next) => {
+    const token = req?.cookies?.token;
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET_ACCESS_KEY);
+        req.user = decoded;
+        next();
+    } catch {
+        res.status(403).json({ error: 'Forbidden' });
+    }
+};
 
 
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.gggmkxr.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
@@ -30,6 +49,21 @@ async function run() {
 
         const artifactsCollection = client.db('historicalArtifactsDB').collection('artifacts');
         const usersCollection = client.db('historicalArtifactsDB').collection('users');
+
+        app.post('/jwt', async (req, res) => {
+            const userInfo = req.body;
+
+            const token = jwt.sign(userInfo, process.env.JWT_ACCESS_SECRET_KEY, { expiresIn: '15d' });
+
+            res.cookie('token', token, {
+                httpOnly: true,
+                secure: false
+            })
+
+            res.send({ success: true })
+
+        })
+
 
         app.get('/allartifacts', async (req, res) => {
             const result = await artifactsCollection.find().toArray();
