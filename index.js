@@ -90,6 +90,121 @@ async function run() {
             }
         });
 
+        app.post("/myartifacts", async (req, res) => {
+            try {
+                const { email } = req.body;
+                const query = { artifactAdderEmail: email };
+                const result = await artifactsCollection.find(query).toArray();
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: "Server error", error: error.message });
+            }
+        });
+
+        const { ObjectId } = require('mongodb');
+
+        app.delete('/artifacts/:id', async (req, res) => {
+            const id = req.params.id;
+
+            try {
+                const result = await artifactsCollection.deleteOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ message: "Error deleting artifact", error: error.message });
+            }
+        });
+
+        // user related api
+
+        app.get('/users/:email', async (req, res) => {
+            const email = req.params.email;
+
+            try {
+                const user = await usersCollection.findOne({ email });
+                if (!user) return res.status(404).json({ error: 'User not found' });
+                res.json(user);
+            } catch (err) {
+                res.status(500).json({ error: 'Server error' });
+            }
+        });
+
+
+        app.post('/users', async (req, res) => {
+            const { email } = req.body;
+
+            if (!email) return res.status(400).json({ error: 'Email is required' });
+
+            try {
+                const existingUser = await usersCollection.findOne({ email });
+
+                if (existingUser) {
+                    return res.status(200).json(existingUser);
+                }
+
+                const newUser = {
+                    email,
+                    likedArtifacts: [],
+                    createdAt: new Date()
+                };
+
+                const result = await usersCollection.insertOne(newUser);
+                res.status(201).json(result.ops?.[0] || newUser);
+            } catch (err) {
+                console.error(err);
+                res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        app.patch('/users/like', async (req, res) => {
+            const { email, artifactId } = req.body;
+            if (!email || !artifactId) return res.status(400).json({ error: 'Missing email or artifactId' });
+
+            try {
+                const update = await usersCollection.updateOne(
+                    { email },
+                    { $addToSet: { likedArtifacts: new ObjectId(artifactId) } }
+                );
+
+                update.matchedCount
+                    ? res.status(200).json({ message: 'Liked successfully' })
+                    : res.status(404).json({ error: 'User not found' });
+
+            } catch (err) {
+                res.status(500).json({ error: 'Server error' });
+            }
+        });
+
+        app.patch('/users/unlike', async (req, res) => {
+            const { email, artifactId } = req.body;
+
+            if (!email || !artifactId) {
+                return res.status(400).json({ error: 'Email and artifactId are required' });
+            }
+
+            try {
+                const result = await usersCollection.updateOne(
+                    { email },
+                    { $pull: { likedArtifacts: new ObjectId(artifactId) } }
+                );
+
+                if (result.matchedCount === 0) {
+                    return res.status(404).json({ error: 'User not found' });
+                }
+
+                res.status(200).json({ message: 'Artifact unliked successfully' });
+            } catch (err) {
+                console.error(err);
+                res.status(500).json({ error: 'Server error' });
+            }
+        });
+
+
+
+
+
+
+
+
 
 
         // Send a ping to confirm a successful connection
