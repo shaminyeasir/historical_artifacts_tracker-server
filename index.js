@@ -1,4 +1,6 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
+const cookieParser = require('cookie-parser');
 const cors = require('cors');
 require('dotenv').config();
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
@@ -45,6 +47,19 @@ async function run() {
             } catch (error) {
                 console.error('Error fetching top artifacts:', error);
                 res.status(500).send({ message: 'Internal Server Error' });
+            }
+        });
+
+        app.post('/artifacts/by-ids', async (req, res) => {
+            const { ids } = req.body;
+            if (!Array.isArray(ids)) return res.status(400).json({ error: 'ids must be an array' });
+
+            try {
+                const objectIds = ids.map(id => new ObjectId(id));
+                const artifacts = await artifactsCollection.find({ _id: { $in: objectIds } }).toArray();
+                res.json(artifacts);
+            } catch (err) {
+                res.status(500).json({ error: 'Server error' });
             }
         });
 
