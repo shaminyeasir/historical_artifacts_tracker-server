@@ -22,7 +22,7 @@ const verifyToken = (req, res, next) => {
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET_ACCESS_KEY);
+        const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET_KEY);
         req.user = decoded;
         next();
     } catch {
@@ -33,7 +33,6 @@ const verifyToken = (req, res, next) => {
 
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.gggmkxr.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
     serverApi: {
         version: ServerApiVersion.v1,
@@ -44,9 +43,7 @@ const client = new MongoClient(uri, {
 
 async function run() {
     try {
-        // Connect the client to the server	(optional starting in v4.7)
         await client.connect();
-
         const artifactsCollection = client.db('historicalArtifactsDB').collection('artifacts');
         const usersCollection = client.db('historicalArtifactsDB').collection('users');
 
@@ -63,6 +60,17 @@ async function run() {
             res.send({ success: true })
 
         })
+        
+        app.post('/logout', (req, res) => {
+            res.clearCookie('token', {
+                httpOnly: true,
+                secure: false, 
+                sameSite: 'lax',
+                path: '/',
+            });
+            res.status(200).json({ message: 'Logged out successfully' });
+        });
+
 
 
         app.get('/allartifacts', async (req, res) => {
@@ -84,7 +92,7 @@ async function run() {
             }
         });
 
-        app.post('/artifacts/by-ids', async (req, res) => {
+        app.post('/artifacts/by-ids', verifyToken, async (req, res) => {
             const { ids } = req.body;
             if (!Array.isArray(ids)) return res.status(400).json({ error: 'ids must be an array' });
 
@@ -97,7 +105,7 @@ async function run() {
             }
         });
 
-        app.post('/addartifacts', async (req, res) => {
+        app.post('/addartifacts', verifyToken, async (req, res) => {
             const newArtifact = req.body;
             console.log(newArtifact);
             const result = await artifactsCollection.insertOne(newArtifact);
@@ -105,14 +113,14 @@ async function run() {
         })
 
 
-        app.get('/artifacts/:id', async (req, res) => {
+        app.get('/artifacts/:id', verifyToken, async (req, res) => {
             const id = req.params.id;
             const artifact = await artifactsCollection.findOne({ _id: new ObjectId(id) });
             res.send(artifact);
         });
 
 
-        app.patch('/artifacts/:id/like', async (req, res) => {
+        app.patch('/artifacts/:id/like', verifyToken, async (req, res) => {
             const id = req.params.id;
             const { likeCount } = req.body;
 
@@ -123,7 +131,7 @@ async function run() {
             res.send(result);
         });
 
-        app.put('/artifacts/:id', async (req, res) => {
+        app.put('/artifacts/:id', verifyToken, async (req, res) => {
             try {
                 const id = req.params.id;
                 const updatedArtifact = req.body;
@@ -139,7 +147,7 @@ async function run() {
             }
         });
 
-        app.post("/myartifacts", async (req, res) => {
+        app.post("/myartifacts", verifyToken, async (req, res) => {
             try {
                 const { email } = req.body;
                 const query = { artifactAdderEmail: email };
@@ -150,9 +158,7 @@ async function run() {
             }
         });
 
-        const { ObjectId } = require('mongodb');
-
-        app.delete('/artifacts/:id', async (req, res) => {
+        app.delete('/artifacts/:id', verifyToken, async (req, res) => {
             const id = req.params.id;
 
             try {
@@ -165,7 +171,7 @@ async function run() {
 
         // user related api
 
-        app.get('/users/:email', async (req, res) => {
+        app.get('/users/:email', verifyToken, async (req, res) => {
             const email = req.params.email;
 
             try {
@@ -197,14 +203,15 @@ async function run() {
                 };
 
                 const result = await usersCollection.insertOne(newUser);
-                res.status(201).json(result.ops?.[0] || newUser);
+                res.status(201).json(newUser);
+
             } catch (err) {
                 console.error(err);
                 res.status(500).json({ error: 'Internal server error' });
             }
         });
 
-        app.patch('/users/like', async (req, res) => {
+        app.patch('/users/like', verifyToken, async (req, res) => {
             const { email, artifactId } = req.body;
             if (!email || !artifactId) return res.status(400).json({ error: 'Missing email or artifactId' });
 
@@ -223,7 +230,7 @@ async function run() {
             }
         });
 
-        app.patch('/users/unlike', async (req, res) => {
+        app.patch('/users/unlike', verifyToken, async (req, res) => {
             const { email, artifactId } = req.body;
 
             if (!email || !artifactId) {
@@ -246,13 +253,6 @@ async function run() {
                 res.status(500).json({ error: 'Server error' });
             }
         });
-
-
-
-
-
-
-
 
 
 
